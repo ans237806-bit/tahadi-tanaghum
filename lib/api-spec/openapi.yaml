@@ -1,0 +1,254 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: game
+    description: Cooperative three-player game
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /rooms:
+    post:
+      operationId: createRoom
+      tags: [game]
+      summary: Create a room and join as the first player
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomCreateInput"
+      responses:
+        "201":
+          description: Room created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomEntry"
+        "400":
+          description: Invalid player name
+  /rooms/{code}/join:
+    post:
+      operationId: joinRoom
+      tags: [game]
+      summary: Join a room as the next available player
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 4
+            maxLength: 8
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomPlayerInput"
+      responses:
+        "200":
+          description: Joined room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomEntry"
+        "404":
+          description: Room not found
+        "409":
+          description: Room is full or already started
+  /rooms/{code}:
+    get:
+      operationId: getRoom
+      tags: [game]
+      summary: Get a room and the calling player's private clue
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 4
+            maxLength: 8
+        - name: playerToken
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Room state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomView"
+        "404":
+          description: Room or player not found
+  /rooms/{code}/guess:
+    post:
+      operationId: submitGuess
+      tags: [game]
+      summary: Submit the team's shared answer
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 4
+            maxLength: 8
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuessInput"
+      responses:
+        "200":
+          description: Guess checked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomView"
+        "404":
+          description: Room or player not found
+        "409":
+          description: The round is not active
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    RoomPlayerInput:
+      type: object
+      properties:
+        playerName:
+          type: string
+          minLength: 1
+          maxLength: 24
+      required: [playerName]
+    RoomCreateInput:
+      type: object
+      properties:
+        playerName:
+          type: string
+          minLength: 1
+          maxLength: 24
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+        pack:
+          type: integer
+          minimum: 1
+          maximum: 5
+      required: [playerName, difficulty, pack]
+    RoomEntry:
+      type: object
+      properties:
+        roomCode:
+          type: string
+        playerToken:
+          type: string
+        seat:
+          type: integer
+          minimum: 1
+          maximum: 3
+        view:
+          $ref: "#/components/schemas/RoomView"
+      required: [roomCode, playerToken, seat, view]
+    GuessInput:
+      type: object
+      properties:
+        playerToken:
+          type: string
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required: [playerToken, answer]
+    PlayerStatus:
+      type: object
+      properties:
+        seat:
+          type: integer
+          minimum: 1
+          maximum: 3
+        playerName:
+          type: string
+        online:
+          type: boolean
+      required: [seat, playerName, online]
+    Clue:
+      type: object
+      properties:
+        title:
+          type: string
+        symbol:
+          type: string
+        description:
+          type: string
+      required: [title, symbol, description]
+    RoomView:
+      type: object
+      properties:
+        roomCode:
+          type: string
+        status:
+          type: string
+          enum: [waiting, playing, complete]
+        round:
+          type: integer
+          minimum: 1
+          maximum: 20
+        totalRounds:
+          type: integer
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+        pack:
+          type: integer
+          minimum: 1
+          maximum: 5
+        packTitle:
+          type: string
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayerStatus"
+        yourSeat:
+          type: integer
+          minimum: 1
+          maximum: 3
+        yourClue:
+          oneOf:
+            - $ref: "#/components/schemas/Clue"
+            - type: "null"
+        attempts:
+          type: integer
+        notice:
+          type: ["string", "null"]
+      required: [roomCode, status, round, totalRounds, difficulty, pack, packTitle, players, yourSeat, yourClue, attempts, notice]
+

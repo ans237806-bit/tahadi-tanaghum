@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "تحدي التناغم"
+description = "لعبة تعاون عربية لثلاثة لاعبين، يشارك كل لاعب من جهازه بدليل خاص ويحاولون حل عشرين تحديًا عبر التواصل."
+version = "1.0.0"
+id = "artifacts/tahadi-tanaghum"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19775
+
+[services.development]
+run = "pnpm --filter @workspace/tahadi-tanaghum run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/tahadi-tanaghum", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/tahadi-tanaghum/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19775"
+BASE_PATH = "/"
